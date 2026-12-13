@@ -120,3 +120,9 @@ Nothing invents a coordinate, and nothing lets one bad record end a run.
 
 `mix crisis_map.docs --check` fails when a generated document is stale, and CI
 runs it, so documentation cannot quietly stop being true.
+
+After each deploy, the *Verify production* job of `gates.yml` waits until
+[the published site](https://korczis.github.io/crisis-map/) serves the commit it
+was built from (`revision.txt`), then opens every page the site links to in
+Chromium (`test/production/site.mjs`): each answers 200 with no console error,
+and a page that does not exist answers 404.

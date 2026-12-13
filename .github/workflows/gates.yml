@@ -86,6 +86,9 @@ jobs:
       pages: write
       id-token: write
 
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -103,6 +106,9 @@ jobs:
       # The site is generated from the registry, so publishing it cannot
       # publish a description of a system other than the one just tested.
       - run: MIX_ENV=dev mix crisis_map.site --out _site
+      # The commit this site is built from, so the production check (and korczis.github.io's
+      # daily Monitor) can tell which commit Pages serves.
+      - run: printf '%s\n' "$GITHUB_SHA" > _site/revision.txt
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -110,3 +116,34 @@ jobs:
           path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # The published site in a real browser, from a hosted runner, once Pages serves this commit:
+  # every page the site links to answers 200 with no console error (test/production/site.mjs).
+  verify:
+    name: Verify production
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: wait until production serves this commit
+        env:
+          URL: ${{ needs.pages.outputs.page_url }}
+        run: |
+          for i in $(seq 1 30); do
+            served=$(curl -fsS "${URL%/}/revision.txt?try=$i" || true)
+            [ "$served" = "$GITHUB_SHA" ] && exit 0
+            echo "serves '${served:-nothing}', waiting for $GITHUB_SHA"; sleep 10
+          done
+          exit 1
+      - name: every linked page in Chromium
+        working-directory: test/production
+        env:
+          URL: ${{ needs.pages.outputs.page_url }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node site.mjs "$URL"
