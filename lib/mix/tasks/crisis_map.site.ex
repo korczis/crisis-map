@@ -8,7 +8,9 @@ defmodule Mix.Tasks.CrisisMap.Site do
       mix crisis_map.site --out _site  # anywhere else
 
   The site is generated from the capability registry and the catalog, which is
-  why it is not committed: CI builds it from the code it is publishing.
+  why it is not committed: CI builds it from the code it is publishing. These
+  are the pages only; `sh pages/build.sh` runs this task and then adds the
+  stylesheet, the self-hosted scripts and the SEO files, and gates the links.
   """
   use Mix.Task
 

@@ -1,0 +1,26 @@
+{
+  "name": "crisis-map-pages",
+  "private": true,
+  "type": "module",
+  "description": "The published site's build (Tailwind, Flowbite, Alpine, Swagger UI, site-kit SEO step and link gate) and its tests",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='site-kit/*.mjs' --test-coverage-include='e2e/serve.mjs' --test-coverage-exclude='site-kit/test/**' --test-coverage-lines=100 site-kit/test/*.test.mjs e2e/serve.test.mjs",
+    "e2e": "playwright test -c e2e/playwright.config.mjs"
+  },
+  "dependencies": {
+    "alpinejs": "^3.15.0",
+    "flowbite": "^4.0.2",
+    "swagger-ui-dist": "^5.36.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "axe-core": "^4.14.1",
+    "tailwindcss": "^4.3.5"
+  }
+}
