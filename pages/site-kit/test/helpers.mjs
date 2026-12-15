@@ -1,5 +1,6 @@
 // Shared by the tests: fixture copies in a temporary directory, a tree's content hash, configs,
 // and a writable stream that keeps what it was given.
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +10,20 @@ import { config } from '../core.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const FIXTURES = path.join(ROOT, 'test', 'fixtures');
+
+/** Whether rsvg-convert runs here. PNG cards need it; the SVG fallback does not. */
+export function hasRenderer() {
+  const probe = spawnSync('rsvg-convert', ['--version']);
+  return !probe.error && probe.status === 0;
+}
+
+/** The `skip` option of a test that renders PNG cards: false, or the reason it cannot run. */
+export const NEEDS_RENDERER = hasRenderer() ? false
+  : 'rsvg-convert is not installed (brew install librsvg, apt-get install librsvg2-bin), so no ' +
+    'PNG card can be rendered; the SVG fallback is tested instead';
+
+/** The card format an `auto` run writes here: png with the renderer, else the svg fallback. */
+export const CARDS = hasRenderer() ? 'png' : 'svg';
 
 /** A fresh copy of fixture `name` (or an empty dir) in a temporary directory. */
 export function copy(name) {

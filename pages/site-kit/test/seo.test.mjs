@@ -10,14 +10,17 @@ import {
   additions, apply, baseTitle, emit, fitDescription, fitTitle, graph, llms, main, notFoundPage,
   read as readPage, robots, sitemap, typeLabel, typeOf,
 } from '../seo.mjs';
-import { RAW, cfgOf, copy, read, sink, tree, write } from './helpers.mjs';
+import {
+  CARDS, NEEDS_RENDERER, RAW, cfgOf, copy, read, sink, tree, write,
+} from './helpers.mjs';
 
 const head = (html) => headOf(html).head;
 const meta = (html, key) => metaOf(metas(head(html)), key).map((m) => m.content);
 const graphOf = (html) => ldOf(html).filter((b) => !b.error).flatMap((b) => ldNodes(b.data))
   .filter((n) => n['@type'] && n['@type'] !== 'ListItem');
 
-test('bare: every page gets the whole head, the site its files, and the gate passes', () => {
+test('bare: every page gets the whole head, the site its files, and the gate passes',
+  { skip: NEEDS_RENDERER }, () => {
   const dir = copy('bare');
   const cfg = cfgOf('bare');
   const r = apply(dir, cfg);
@@ -277,7 +280,10 @@ test('cards: a name taken by another route gets a hash; no renderer means SVG ca
   assert.ok(cards.includes('a-b.svg'));
   assert.ok(cards.some((c) => /^a-b-[0-9a-f]{8}\.svg$/.test(c)));
   assert.match(read(dir, 'a/b/index.html'), /og\/a-b(-[0-9a-f]{8})?\.svg/);
-  // A stale or missing PNG is rendered again even when its SVG did not change.
+});
+
+test('cards: a stale or missing PNG is rendered again even when its SVG did not change',
+  { skip: NEEDS_RENDERER }, () => {
   const png = copy('bare');
   apply(png, cfgOf('bare'));
   fs.rmSync(path.join(png, 'og/about.png'));
@@ -300,7 +306,8 @@ test('main: exit codes, --check, usage and errors', () => {
   assert.match(out.text, /would change index.html/);
   assert.match(out.text, /skipped partials\/snippet.html/);
   assert.equal(main([dir, '--config', conf], out = sink(), err), 0);
-  assert.match(out.text, /seo: 6 pages \(5 indexable\), 5 png cards, 19 file\(s\) changed/);
+  assert.match(out.text, new RegExp(`seo: 6 pages \\(5 indexable\\), 5 ${CARDS} cards, ` +
+    `${CARDS === 'png' ? 19 : 14} file\\(s\\) changed`));
   assert.equal(main([dir, '--config', conf, '--check'], out = sink(), err), 0);
   assert.match(out.text, /0 file\(s\) would change/);
   const p = copy('partial');

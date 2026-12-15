@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HEIGHT, WIDTH, card, cardName, format, pngSize, render, svgSize, wrap } from '../og.mjs';
+import { NEEDS_RENDERER } from './helpers.mjs';
 
 const colours = { background: '#0b1a3a', accent: '#1d4ed8' };
 const sample = {
@@ -47,17 +48,24 @@ test('size readers: PNG header, SVG width and height or viewBox', () => {
   assert.equal(svgSize('<svg width="10">'), null);
 });
 
-test('format: svg on request, png when the renderer runs, else a refusal or the fallback', () => {
-  const og = { format: 'auto', renderer: 'rsvg-convert' };
+const og = { format: 'auto', renderer: 'rsvg-convert' };
+
+test('format: svg on request; without the renderer the fallback, or a refusal for png', () => {
   assert.equal(format({ ...og, format: 'svg' }), 'svg');
-  assert.equal(format(og), 'png');
   assert.equal(format({ ...og, renderer: 'no-such-renderer-site-kit' }), 'svg');
   assert.throws(() => format({ ...og, format: 'png', renderer: 'no-such-renderer-site-kit' }),
     /could not run \(ENOENT\); install librsvg/);
 });
 
-test('render: a 1200x630 PNG, or a refusal naming the card', () => {
+test('format: png when the renderer runs', { skip: NEEDS_RENDERER }, () => {
+  assert.equal(format(og), 'png');
+});
+
+test('render: a 1200x630 PNG', { skip: NEEDS_RENDERER }, () => {
   const png = render(card(sample, colours), 'rsvg-convert', 'docs-guide');
   assert.deepEqual(pngSize(png), { width: WIDTH, height: HEIGHT });
+});
+
+test('render: a renderer that fails is a refusal naming the card', () => {
   assert.throws(() => render('<svg/>', 'false', 'x'), /false refused the card 'x' \(exit 1\)/);
 });

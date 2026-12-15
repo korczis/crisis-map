@@ -119,12 +119,13 @@ jobs:
           fi
           yarn install --frozen-lockfile --non-interactive --registry https://registry.yarnpkg.com
 
+      # rsvg-convert renders the OpenGraph cards as PNG, for the unit tests and the build alike
+      # (without it the PNG tests skip and the 100 % line gate refuses).
+      - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
       - name: site-kit and server unit tests (100 % of lines)
         working-directory: pages
         run: yarn test
-
-      # rsvg-convert renders the OpenGraph cards as PNG.
-      - run: sudo apt-get update -q && sudo apt-get install -y -q librsvg2-bin
 
       - name: build (pages, stylesheet, self-hosted scripts, SEO step, link gate)
         env:
