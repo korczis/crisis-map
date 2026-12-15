@@ -37,7 +37,7 @@ mix crisis_map.run events.stats            # any capability, from the shell
 mix crisis_map.run events.near --lat 50.0755 --lon 14.4378 --radius-km 50
 mix crisis_map.bench                       # measure every capability
 mix crisis_map.docs                        # regenerate docs/
-mix crisis_map.site                        # build the published site
+sh pages/build.sh                          # build the published site into site/
 mix gates                                  # everything CI enforces
 ```
 
@@ -120,6 +120,39 @@ Nothing invents a coordinate, and nothing lets one bad record end a run.
 
 `mix crisis_map.docs --check` fails when a generated document is stale, and CI
 runs it, so documentation cannot quietly stop being true.
+
+## The published site
+
+[korczis.github.io/crisis-map](https://korczis.github.io/crisis-map/) is generated,
+never written by hand. `CrisisMap.Site` is its route layer: the landing, the
+capability and catalog indexes, the API explorer, and one page per entity (every
+capability, event type, geocoding status and reference point), each with its title,
+description and breadcrumb. The layout is the Flowbite 4 marketing shell on
+Flowbite's semantic tokens: a fixed navbar that collapses under `md`, a sitemap
+footer, a breadcrumb, 44 px targets and a 16 px base, with Alpine.js for page state
+(the theme toggle and the capability filter).
+
+```bash
+(cd pages && yarn install --frozen-lockfile --registry https://registry.yarnpkg.com)
+sh pages/build.sh          # pages, stylesheet, scripts, SEO step, link gate -> site/
+(cd pages && yarn test)    # site-kit and the static server, 100 % of lines
+(cd pages && yarn e2e)     # Playwright: every page, 390/1280 px, light/dark, axe AA
+```
+
+`pages/.tool-versions` pins Node 24 for the site (site-kit needs >= 24.2); CI reads
+the same file.
+
+`pages/build.sh` runs `mix crisis_map.site`, compiles `pages/src/site.css`
+(Tailwind v4 + Flowbite 4), copies Flowbite, Alpine and Swagger UI from
+`node_modules` (self-hosted, no CDN), then runs the vendored site-kit
+(`pages/site-kit/`, configured by `pages/site-kit.json`): `seo.mjs` derives the
+canonical URL, OpenGraph and Twitter tags, a PNG card per page, JSON-LD,
+`sitemap.xml`, `robots.txt` and `llms.txt` from the pages, and `links.mjs` fails
+the build on a broken link or fragment, an orphan page or a missing SEO file.
+The `site` job of `gates.yml` runs all three steps and uploads that same build,
+and the deploy job only serves it. `pages/e2e/serve.mjs` serves a build under
+`/crisis-map/` with GitHub Pages' 404 behaviour, for the Playwright suite and for
+the owner's `site-audit` run, which exits 0 on this build.
 
 After each deploy, the *Verify production* job of `gates.yml` waits until
 [the published site](https://korczis.github.io/crisis-map/) serves the commit it

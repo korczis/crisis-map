@@ -76,9 +76,83 @@ jobs:
           name: benchmarks
           path: bench/results.json
 
+  # The site is generated from the registry, so publishing it cannot publish a description of a
+  # system other than the one just tested. This job builds it once, tests that build, and uploads
+  # that same build; the deploy job only serves it (the tested build is the deployed build).
+  site:
+    name: site build, unit tests, Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28.1"
+          elixir-version: "1.19.0"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-site-mix-${{ hashFiles('**/mix.lock') }}
+          restore-keys: ${{ runner.os }}-site-mix-
+
+      # pages/.tool-versions pins Node for the site, here and on every machine.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: pages/.tool-versions
+          cache: yarn
+          cache-dependency-path: pages/yarn.lock
+
+      - run: mix deps.get
+
+      # The lockfile names the public registry only; a private mirror's host never ships.
+      - name: site packages, from the public registry only
+        working-directory: pages
+        run: |
+          if grep -E '^\s+resolved ' yarn.lock | grep -vE '"https://registry\.(yarnpkg\.com|npmjs\.org)/'; then
+            echo "yarn.lock resolves a package outside the public registry" >&2
+            exit 1
+          fi
+          yarn install --frozen-lockfile --non-interactive --registry https://registry.yarnpkg.com
+
+      - name: site-kit and server unit tests (100 % of lines)
+        working-directory: pages
+        run: yarn test
+
+      # rsvg-convert renders the OpenGraph cards as PNG.
+      - run: sudo apt-get update -q && sudo apt-get install -y -q librsvg2-bin
+
+      - name: build (pages, stylesheet, self-hosted scripts, SEO step, link gate)
+        env:
+          MIX_ENV: dev
+          COMMIT: ${{ github.sha }}
+        run: sh pages/build.sh _site
+
+      - name: every page in Chromium at 390 and 1280 px, light and dark, axe WCAG 2.2 AA
+        working-directory: pages
+        env:
+          SITE_DIR: ../_site
+        run: |
+          npx playwright install --with-deps chromium
+          yarn e2e
+
+      # The commit this site is built from, so the production check (and korczis.github.io's
+      # daily Monitor) can tell which commit Pages serves.
+      - if: github.ref == 'refs/heads/main'
+        run: printf '%s\n' "$GITHUB_SHA" > _site/revision.txt
+
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
   pages:
     name: publish the generated site
-    needs: gates
+    needs: [gates, site]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -94,26 +168,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
 
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: "28.1"
-          elixir-version: "1.19.0"
-
-      - run: mix deps.get
-
-      # The site is generated from the registry, so publishing it cannot
-      # publish a description of a system other than the one just tested.
-      - run: MIX_ENV=dev mix crisis_map.site --out _site
-      # The commit this site is built from, so the production check (and korczis.github.io's
-      # daily Monitor) can tell which commit Pages serves.
-      - run: printf '%s\n' "$GITHUB_SHA" > _site/revision.txt
-
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
 
