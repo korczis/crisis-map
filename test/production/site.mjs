@@ -50,6 +50,14 @@ try {
         await page.close();
         continue;
       }
+      // A machine file the site links to (llms.txt, sitemap.xml) is read, not drawn: it answered 200 and
+      // carries content; only an HTML page owes a <title> and a heading (the site bar linked both,
+      // 2026-12-15, and the walk failed them on "no <title>").
+      if (!type.includes('html')) {
+        if (!(await res.text()).trim()) fail(where, `empty ${type || 'response'}`);
+        await page.close();
+        continue;
+      }
       if (!(await page.title()).trim()) fail(where, 'no <title>');
       // A heading drawn by the page, whether the template's <h1> or a client UI's (Swagger UI
       // renders the API's title as an <h2>), so an empty shell fails.
